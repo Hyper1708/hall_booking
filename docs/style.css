@@ -76,10 +76,12 @@ button, input, select { font: inherit; color: inherit; }
 .gridwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
 .grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
 .grid th, .grid td { border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
-.grid thead th { background: var(--card); font-weight: 600; text-align: center; }
+.grid thead th { background: var(--card); font-weight: 600; text-align: center; overflow-wrap: anywhere; }
 .grid th:first-child, .grid td:first-child { border-left: 0; }
-.grid th.time { width: 54px; font-weight: 400; color: var(--hint); text-align: right; }
-.grid thead th:first-child { width: 54px; }
+.grid th.time { width: 44px; font-weight: 400; color: var(--hint); text-align: right; padding-left: 2px; }
+.grid thead th:first-child { width: 44px; }
+/* The time column stays visible when many halls make the grid scroll sideways. */
+.grid th.time, .grid thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); }
 .grid td { height: 34px; }
 .grid td.free { background: var(--free); cursor: pointer; }
 .grid td.free:hover, .grid td.free:focus { outline: 2px solid var(--btn); outline-offset: -2px; }
@@ -95,8 +97,18 @@ button, input, select { font: inherit; color: inherit; }
 .wide { width: 100%; }
 
 .card { background: var(--card); border-radius: 12px; padding: 14px; margin-top: 14px; }
-form label { display: block; margin-bottom: 10px; }
-form label > span { display: block; font-size: 13px; color: var(--hint); margin-bottom: 3px; }
+form label, form .field { display: block; margin-bottom: 10px; }
+form label > span, form .field > .lbl { display: block; font-size: 13px; color: var(--hint); margin-bottom: 3px; }
+.datebtn {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+  cursor: pointer; font-variant-numeric: tabular-nums; text-align: left;
+}
+.datebtn .caret { color: var(--hint); font-size: 12px; }
+.datebtn[aria-expanded="true"] { border-color: var(--btn); }
+.cal-inline { margin: 8px 0 0; border: 1px solid var(--line); }
+.cal-grid .day:disabled { opacity: 0.35; cursor: default; background: transparent; }
+.nav:disabled { opacity: 0.35; cursor: default; }
 form input, form select {
   width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
 }

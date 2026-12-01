@@ -68,6 +68,11 @@ Tip: if you use the command line, [clasp](https://github.com/google/clasp) can p
 
 After you change Apps Script code later: **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy**. The URL stays the same. Without a new version, the web app keeps running the old code.
 
+### 📅 Book button next to the text box
+Telegram does not allow a mini app button in a **group's** text box, only in a **private chat** with the bot. So:
+1. In the sheet: **Hall booking > Add Book button (bot chat)**. Paste the GitHub Pages address.
+2. Everyone opens a private chat with the bot (tap the bot's name in the group > Send message), presses **Start** once, and from then on taps **📅 Book** next to the text box. Bookings still post to the group.
+
 ### Turn on `/remind`
 1. In the sheet: **Hall booking > Turn on /remind**. This starts a timer that checks Telegram for new messages once a minute. No new deployment is needed.
 2. For keywords without `/` (`remind`, `រំលឹក`): make the bot a **group admin** (no rights needed). Telegram only shows a bot the messages that start with `/` unless it is an admin.
@@ -104,7 +109,7 @@ Safety: the bot answers only in the group in `GROUP_CHAT_ID`, only to `/remind` 
 | Tab | You may edit | Notes |
 |---|---|---|
 | `Bookings` | Rarely | Written by the app. `status` is `active` or `cancelled`. |
-| `Halls` | Yes | `id` must not change once used. Set `active` to `FALSE` to hide a hall. |
+| `Halls` | Yes | Add a hall: a new row with a new `id` (H5, H6…). `id` must not change once used. Set `active` to `FALSE` to hide a hall. With many halls the grid scrolls sideways. |
 | `Holidays` | Yes | Rows with `source` = `auto` come from the internet. Set `enabled` to `FALSE` to un-block a day. Add your own rows (any other `source`, for example `manual`) for university closures. |
 | `Settings` | Yes | See below. |
 

@@ -34,6 +34,8 @@
     data: null,       // response of the selected day's month
     calOpen: false,
     calMonth: null,   // month shown in the calendar
+    formCalOpen: false,
+    formCalMonth: null,
     busy: false,
     result: null,
   };
@@ -218,10 +220,20 @@
     $('dayBtn').setAttribute('aria-expanded', String(state.calOpen));
     if (!state.calOpen || !state.calMonth) return;
     const ym = state.calMonth;
-    const d = state.months[ym];
     $('calTitle').textContent = fmtMonth(ym);
-    $('calLoading').hidden = !!d;
-    const grid = $('calGrid');
+    $('calLoading').hidden = !!state.months[ym];
+    drawMonth($('calGrid'), ym, {
+      selected: state.day,
+      onPick: date => { state.calOpen = false; goDay(date); },
+    });
+  }
+
+  /**
+   * One month of day buttons. Marks today, holidays and days with bookings.
+   * opts: selected date, min/max (days outside are disabled), onPick(date).
+   */
+  function drawMonth(grid, ym, opts) {
+    const d = state.months[ym];
     grid.textContent = '';
     t('daysShort').forEach(w => grid.appendChild(el('span', { class: 'wd', text: w })));
     const range = monthRange(ym);
@@ -233,17 +245,18 @@
       const cls = ['day'];
       const hol = d && d.holidays[date];
       const count = d ? d.bookings.filter(b => b.date === date).length : 0;
+      const off = (opts.min && date < opts.min) || (opts.max && date > opts.max);
       if (state.today && date < state.today) cls.push('past');
       if (hol) cls.push('hol');
       if (date === state.today) cls.push('today');
-      if (date === state.day) cls.push('sel');
+      if (date === opts.selected) cls.push('sel');
       let label = fmtDate(date);
       if (hol) label += ' · ' + t('holiday') + ': ' + (hol[state.lang] || hol.en);
       if (count) label += ' · ' + t('nBookings', { n: count });
-      grid.appendChild(el('button', {
-        type: 'button', class: cls.join(' '), 'aria-label': label, title: label,
-        onclick: () => { state.calOpen = false; goDay(date); },
-      }, [el('span', { text: String(i) }), count ? el('i', { class: 'dot' }) : null]));
+      const props = { type: 'button', class: cls.join(' '), 'aria-label': label, title: label };
+      if (off) props.disabled = 'disabled';
+      else props.onclick = () => opts.onPick(date);
+      grid.appendChild(el('button', props, [el('span', { text: String(i) }), count ? el('i', { class: 'dot' }) : null]));
     }
   }
 
@@ -251,6 +264,38 @@
     state.calMonth = ym;
     renderCalendar();
     if (!state.months[ym]) fetchMonth(ym).then(renderCalendar);
+  }
+
+  /** 'YYYY-MM-DD' -> 'dd/mm/yyyy (weekday)', the way dates are written in Cambodia. */
+  function fmtDMY(s) {
+    const ms = parseYmd(s);
+    if (ms === null) return '';
+    return s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) + ' (' + t('days')[new Date(ms).getUTCDay()] + ')';
+  }
+
+  /** The booking form's own date picker (the browser's date box follows the phone's locale). */
+  function renderFormCalendar() {
+    const value = $('f-date').value;
+    $('f-dateText').textContent = fmtDMY(value);
+    $('f-cal').hidden = !state.formCalOpen;
+    $('f-dateBtn').setAttribute('aria-expanded', String(state.formCalOpen));
+    if (!state.formCalOpen || !state.data) return;
+    const ym = state.formCalMonth;
+    const min = state.data.now.date;
+    const max = addDays(min, state.data.settings.maxDaysAhead);
+    $('f-calTitle').textContent = fmtMonth(ym);
+    $('f-calPrev').disabled = ym <= monthOf(min);
+    $('f-calNext').disabled = ym >= monthOf(max);
+    drawMonth($('f-calGrid'), ym, {
+      selected: value, min: min, max: max,
+      onPick: date => { $('f-date').value = date; state.formCalOpen = false; renderFormCalendar(); },
+    });
+  }
+
+  function openFormCalendarMonth(ym) {
+    state.formCalMonth = ym;
+    renderFormCalendar();
+    if (!state.months[ym]) fetchMonth(ym).then(renderFormCalendar);
   }
 
   function renderHoliday() {
@@ -267,6 +312,8 @@
   function renderGrid() {
     const d = state.data, grid = $('grid');
     grid.textContent = '';
+    // Each hall column gets at least 62px; with many halls the grid scrolls sideways and the time column stays.
+    grid.style.minWidth = (44 + d.halls.length * 62) + 'px';
     grid.appendChild(el('thead', null, [
       el('tr', null, [el('th', { text: t('time') })].concat(d.halls.map(h => el('th', { text: hallName(h) })))),
     ]));
@@ -349,10 +396,11 @@
     d.halls.forEach(h => hallSel.appendChild(el('option', { value: h.id, text: hallName(h) })));
     if (keepHall) hallSel.value = keepHall;
 
-    const dateIn = $('f-date');
-    dateIn.min = d.now.date;
-    dateIn.max = addDays(d.now.date, d.settings.maxDaysAhead);
-    if (reset) dateIn.value = state.day < d.now.date ? d.now.date : state.day;
+    if (reset) {
+      $('f-date').value = state.day < d.now.date ? d.now.date : state.day;
+      state.formCalOpen = false;
+    }
+    renderFormCalendar();
 
     const startSel = $('f-start'), keepStart = hour != null ? hourStr(hour) : startSel.value;
     startSel.textContent = '';
@@ -471,6 +519,13 @@
   $('calNext').addEventListener('click', () => openCalendarMonth(shiftMonth(state.calMonth, 1)));
   $('openForm').addEventListener('click', () => { if (state.data) openForm(state.data.halls[0] && state.data.halls[0].id, defaultHour()); });
   $('f-start').addEventListener('change', () => fillEnd($('f-end').value));
+  $('f-dateBtn').addEventListener('click', () => {
+    state.formCalOpen = !state.formCalOpen;
+    if (state.formCalOpen && state.data) openFormCalendarMonth(monthOf($('f-date').value || state.data.now.date));
+    else renderFormCalendar();
+  });
+  $('f-calPrev').addEventListener('click', () => openFormCalendarMonth(shiftMonth(state.formCalMonth, -1)));
+  $('f-calNext').addEventListener('click', () => openFormCalendarMonth(shiftMonth(state.formCalMonth, 1)));
   $('f-close').addEventListener('click', () => { $('formbox').hidden = true; state.result = null; });
   $('form').addEventListener('submit', submit);
 

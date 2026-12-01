@@ -81,7 +81,15 @@ function makeGas(opts) {
     bookings: [{ id: 'x', hall: 'H1', date: '2026-11-27', start: '08:00', end: '09:00', name: 'A', department: 'HR', status: 'active', tg_user_id: '7' }],
   });
   const replies = () => sent.filter(s => s.method === 'sendMessage');
-  return { ctx, props, cache, sent, queue, replies };
+  // Sheet dialogs: answers come from opts.promptAnswer; alerts are recorded.
+  const alerts = [];
+  ctx.SpreadsheetApp = { getUi: () => ({
+    ButtonSet: { OK_CANCEL: 'oc' },
+    Button: { OK: 'ok', CANCEL: 'cancel' },
+    prompt: () => ({ getSelectedButton: () => (opts.promptAnswer == null ? 'cancel' : 'ok'), getResponseText: () => opts.promptAnswer || '' }),
+    alert: msg => alerts.push(msg),
+  }) };
+  return { ctx, props, cache, sent, queue, replies, alerts };
 }
 
 const update = (id, text, chatId) => ({
@@ -186,6 +194,26 @@ test('group upgraded: the notice in the updates also saves the new id, then /rem
   assert.equal(g.props.GROUP_CHAT_ID, '-100777');
   assert.equal(g.replies().length, 1);
   assert.equal(String(g.replies()[0].payload.chat_id), '-100777');
+});
+
+test('Book button: sets the bot chat menu button to open the mini app, and remembers the address', () => {
+  const g = makeGas({ promptAnswer: ' https://hyper1708.github.io/hall_booking/ ' });
+  g.ctx.setBookButton();
+  assert.deepEqual(g.sent.map(s => s.method), ['setChatMenuButton']);
+  assert.deepEqual(g.sent[0].payload, { menu_button: { type: 'web_app', text: '📅 Book', web_app: { url: 'https://hyper1708.github.io/hall_booking/' } } });
+  assert.equal(g.props.APP_URL, 'https://hyper1708.github.io/hall_booking/');
+  assert.match(g.alerts[0], /^Done\./);
+});
+
+test('Book button: bad address or Cancel sends nothing', () => {
+  const bad = makeGas({ promptAnswer: 'http://not-secure.example' });
+  bad.ctx.setBookButton();
+  assert.equal(bad.sent.length, 0);
+  assert.match(bad.alerts[0], /https:\/\//);
+  const cancel = makeGas();
+  cancel.ctx.setBookButton();
+  assert.equal(cancel.sent.length, 0);
+  assert.equal(cancel.alerts.length, 0);
 });
 
 test('mini app: a correctly signed request from a group member gets the month', () => {

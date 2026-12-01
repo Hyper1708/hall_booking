@@ -168,6 +168,34 @@ function fakeApi(body) {
   assert.match(await page.textContent('#holiday'), /ថ្ងៃឈប់សាកល្បង/);
   assert.equal(await page.$$eval('#grid td.free', t => t.length), 0);
 
+  // Form date picker: dd/mm/yyyy, past days disabled, a pick sets the date that is sent.
+  await page.click('#lang'); // back to English
+  await page.click('#openForm');
+  assert.equal(await page.textContent('#f-dateText'), '28/11/2026 (Sat)');
+  assert.equal(await page.isVisible('#f-cal'), false);
+  await page.click('#f-dateBtn');
+  assert.equal(await page.isVisible('#f-cal'), true);
+  assert.equal(await page.textContent('#f-calTitle'), 'Nov 2026');
+  assert.equal(await page.$$eval('#f-calGrid .day:disabled', d => d.length), 26, '1-26 Nov are past');
+  assert.equal(await page.isDisabled('#f-calPrev'), true, 'cannot go to a past month');
+  await page.click('#f-calGrid .day >> nth=29');
+  assert.equal(await page.isVisible('#f-cal'), false, 'picker closes after a pick');
+  assert.equal(await page.inputValue('#f-date'), '2026-11-30');
+  assert.equal(await page.textContent('#f-dateText'), '30/11/2026 (Mon)');
+  await page.click('#f-dateBtn');
+  await page.click('#f-calNext');
+  assert.equal(await page.textContent('#f-calTitle'), 'Dec 2026');
+  await page.click('#f-calGrid .day >> nth=0');
+  assert.equal(await page.textContent('#f-dateText'), '01/12/2026 (Tue)');
+  await page.click('#f-submit');
+  await page.waitForSelector('#notice.ok:not([hidden])');
+  assert.equal(calls.filter(c => c.action === 'book').pop().booking.date, '2026-12-01');
+  if (SHOTS) {
+    await page.click('#openForm');
+    await page.click('#f-dateBtn');
+    await page.screenshot({ path: path.join(SHOTS, 'ui-form-date.png'), fullPage: true });
+  }
+
   // Every request carried initData (empty outside Telegram) and an action.
   calls.forEach(c => assert.ok('initData' in c && c.action));
 

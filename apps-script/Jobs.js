@@ -30,6 +30,8 @@ function onOpen() {
     .addItem('Turn on /remind', 'connectBot')
     .addItem('Check /remind', 'checkBot')
     .addItem('Turn off /remind', 'disconnectBot')
+    .addSeparator()
+    .addItem('Add Book button (bot chat)', 'setBookButton')
     .addToUi();
 }
 

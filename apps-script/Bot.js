@@ -120,6 +120,27 @@ function checkBot() {
   say_(lines.join('\n'));
 }
 
+/**
+ * Menu: Add Book button. Puts a "📅 Book" button next to the text box in every
+ * private chat with the bot; one tap opens the mini app. Telegram does not allow
+ * a mini app button in a group's text box, only in private chats with the bot.
+ */
+function setBookButton() {
+  const ui = SpreadsheetApp.getUi();
+  const saved = prop_('APP_URL') || '';
+  const asked = ui.prompt('Add Book button',
+    'Paste the mini app address (your GitHub Pages address, starting with https://).' +
+    (saved ? '\n\nLeave empty to keep: ' + saved : ''), ui.ButtonSet.OK_CANCEL);
+  if (asked.getSelectedButton() !== ui.Button.OK) return;
+  const url = asked.getResponseText().trim() || saved;
+  if (!/^https:\/\/\S+$/.test(url)) { ui.alert('That is not an address starting with https://'); return; }
+  const res = tg_('setChatMenuButton', { menu_button: { type: 'web_app', text: '📅 Book', web_app: { url: url } } });
+  if (!res || !res.ok) { ui.alert('Telegram did not accept it: ' + ((res && res.description) || 'no answer')); return; }
+  PropertiesService.getScriptProperties().setProperty('APP_URL', url);
+  ui.alert('Done. Open your private chat with the bot (press Start the first time).\n' +
+    'The "📅 Book" button is next to the text box.\n\nEveryone in the group can do the same.');
+}
+
 /** Menu: Turn off /remind. The app, bookings and morning posts keep working. */
 function disconnectBot() {
   pollTriggers_().forEach(t => ScriptApp.deleteTrigger(t));

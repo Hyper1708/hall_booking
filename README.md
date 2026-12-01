@@ -68,10 +68,10 @@ Tip: if you use the command line, [clasp](https://github.com/google/clasp) can p
 
 After you change Apps Script code later: **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy**. The URL stays the same. Without a new version, the web app keeps running the old code.
 
-### 📅 Book button next to the text box
-Telegram does not allow a mini app button in a **group's** text box, only in a **private chat** with the bot. So:
-1. In the sheet: **Hall booking > Add Book button (bot chat)**. Paste the GitHub Pages address.
-2. Everyone opens a private chat with the bot (tap the bot's name in the group > Send message), presses **Start** once, and from then on taps **📅 Book** next to the text box. Bookings still post to the group.
+### 📅 Book buttons
+Telegram does not allow any bot to put a button inside a **group's** text box. Two options instead:
+- **In the group (pinned):** **Hall booking > Post Book button in the group**. The bot posts a message with a **📅 Book** button that opens the mini app, and pins it (it needs the admin right "Pin messages"; otherwise pin it yourself). Newer Telegram apps show the pinned message's button in the pinned bar at the top: one tap.
+- **In the bot's private chat:** **Hall booking > Add Book button (bot chat)**, paste the GitHub Pages address. Everyone who opens a private chat with the bot and presses **Start** gets **📅 Book** next to the text box. Bookings still post to the group.
 
 ### Turn on `/remind`
 1. In the sheet: **Hall booking > Turn on /remind**. This starts a timer that checks Telegram for new messages once a minute. No new deployment is needed.

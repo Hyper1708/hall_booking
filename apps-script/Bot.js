@@ -141,6 +141,42 @@ function setBookButton() {
     'The "📅 Book" button is next to the text box.\n\nEveryone in the group can do the same.');
 }
 
+/**
+ * Menu: Post Book button in the group. The bot posts a message with a
+ * "📅 Book" button that opens the mini app, and pins it. Newer Telegram apps
+ * show a pinned message's button right in the pinned bar: one tap.
+ * (A button inside a group's text box is not possible for any bot.)
+ */
+function postBookButton() {
+  const ui = SpreadsheetApp.getUi();
+  let bot = prop_('BOT_USERNAME');
+  if (!bot) {
+    const me = tg_('getMe', {});
+    bot = me && me.ok ? me.result.username : '';
+  }
+  const suggested = bot ? 'https://t.me/' + bot + '/book' : '';
+  const asked = ui.prompt('Post Book button in the group',
+    'Paste the mini app link BotFather gave you (like https://t.me/YourBot/book).' +
+    (suggested ? '\n\nLeave empty to use: ' + suggested : ''), ui.ButtonSet.OK_CANCEL);
+  if (asked.getSelectedButton() !== ui.Button.OK) return;
+  const link = asked.getResponseText().trim() || suggested;
+  if (!/^https:\/\/t\.me\/[A-Za-z0-9_]+\/[A-Za-z0-9_]+\/?$/.test(link)) {
+    ui.alert('That is not a mini app link like https://t.me/YourBot/book');
+    return;
+  }
+  const sent = tg_('sendMessage', {
+    chat_id: prop_('GROUP_CHAT_ID'),
+    text: '📅 Book a hall · កក់សាល',
+    reply_markup: { inline_keyboard: [[{ text: '📅 Book · កក់សាល', url: link }]] },
+  });
+  if (!sent || !sent.ok) { ui.alert('Telegram did not accept it: ' + ((sent && sent.description) || 'no answer')); return; }
+  const pin = tg_('pinChatMessage', { chat_id: prop_('GROUP_CHAT_ID'), message_id: sent.result.message_id, disable_notification: true });
+  ui.alert(pin && pin.ok
+    ? 'Posted and pinned. The "📅 Book" button shows in the pinned bar at the top of the group.\nYou can unpin the old link.'
+    : 'Posted, but the bot could not pin it (it needs the admin right "Pin messages").\n' +
+      'Pin it yourself: long-press the message › Pin. Then unpin the old link.');
+}
+
 /** Menu: Turn off /remind. The app, bookings and morning posts keep working. */
 function disconnectBot() {
   pollTriggers_().forEach(t => ScriptApp.deleteTrigger(t));

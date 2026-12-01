@@ -216,6 +216,25 @@ test('Book button: bad address or Cancel sends nothing', () => {
   assert.equal(cancel.alerts.length, 0);
 });
 
+test('group Book button: posts a message with a link button to the mini app, then pins it', () => {
+  const g = makeGas({ promptAnswer: '' });   // empty = use the suggested link
+  g.ctx.postBookButton();
+  assert.deepEqual(g.sent.map(s => s.method), ['sendMessage', 'pinChatMessage']);
+  assert.equal(g.sent[0].payload.chat_id, GROUP);
+  assert.deepEqual(g.sent[0].payload.reply_markup, { inline_keyboard: [[{ text: '📅 Book · កក់សាល', url: 'https://t.me/HRU_info_bot/book' }]] });
+  assert.deepEqual(g.sent[1].payload, { chat_id: GROUP, message_id: 1, disable_notification: true });
+  assert.match(g.alerts[0], /^Posted and pinned/);
+});
+
+test('group Book button: when the bot may not pin, the person is told to pin it', () => {
+  const g = makeGas({ promptAnswer: 'https://t.me/HRU_info_bot/book', fail: m => m === 'pinChatMessage' });
+  g.ctx.postBookButton();
+  assert.match(g.alerts[0], /could not pin/);
+  const bad = makeGas({ promptAnswer: 'https://example.com/book' });
+  bad.ctx.postBookButton();
+  assert.equal(bad.sent.length, 0);
+});
+
 test('mini app: a correctly signed request from a group member gets the month', () => {
   const g = makeGas();
   const fields = { auth_date: String(Math.floor(Date.now() / 1000) - 10), user: JSON.stringify({ id: 7, first_name: 'សុខា' }) };

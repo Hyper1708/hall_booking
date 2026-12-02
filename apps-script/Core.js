@@ -326,7 +326,8 @@ var Core = (function () {
     const lunar = l === 'km' && lunarLib() ? lunarLib().format(s) : '';
     return lunar ? solar + ' (' + lunar + ')' : solar;
   });
-  const hallLabel = (hall, lang) => inLang(lang, l => (hall && (hall['name_' + l] || hall.name_en || hall.id)) || '?');
+  /** One line: a line break typed in the hall's sheet cell (for the app's grid header) becomes a space. */
+  const hallLabel = (hall, lang) => inLang(lang, l => String((hall && (hall['name_' + l] || hall.name_en || hall.id)) || '?').trim().replace(/\s*\n\s*/g, ' '));
   const holidayLabel = (h, lang) => inLang(lang, l => h[l] || h.en);
 
   /** kind: 'newBooking' | 'cancelled'. Returns Telegram HTML. */

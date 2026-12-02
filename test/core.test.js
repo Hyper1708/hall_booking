@@ -290,6 +290,12 @@ test('Khmer digits: only in Khmer text; user text and English untouched', () => 
     /<b>ការកក់ ៣ ថ្ងៃទៀត \/ Bookings in 3 days<\/b>/);
 });
 
+test('a line break typed in a hall name is a space in bot posts', () => {
+  const h = { id: 'H5', name_en: 'Rector Event', name_km: 'កម្មវិធី\nសាកលវិទ្យាធិការ', active: true };
+  const b = { hall: 'H5', date: '2026-12-02', start: '09:00', end: '10:00', name: 'A', department: 'B', status: 'active' };
+  assert.equal(Core.bookingMessage('newBooking', b, h, 'both').split('\n')[1], 'កម្មវិធី សាកលវិទ្យាធិការ / Rector Event');
+});
+
 test('command parsing', () => {
   assert.equal(Core.parseCommand('/remind', 'HRU_info_bot'), 'remind');
   assert.equal(Core.parseCommand('/remind@HRU_info_bot', 'HRU_info_bot'), 'remind');

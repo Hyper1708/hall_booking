@@ -91,7 +91,9 @@
   const timeText = b => num(b.start + '–' + b.end);
   /** Khmer lunar date (ចន្ទគតិ), Khmer mode only: '៣រោច ខែកត្តិក' or, full, with animal and Buddhist year. */
   const lunar = (s, full) => (state.lang === 'km' && window.KhmerLunar ? window.KhmerLunar.format(s, full) : '');
-  const hallName = h => (h && (h['name_' + state.lang] || h.name_en || h.id)) || '?';
+  /** Hall name as typed in the sheet. A line break typed in the cell (Alt+Enter) shows only in the grid header. */
+  const hallHead = h => String((h && (h['name_' + state.lang] || h.name_en || h.id)) || '?').trim();
+  const hallName = h => hallHead(h).replace(/\s*\n\s*/g, ' ');
   const hallById = id => (state.data && state.data.halls.filter(h => h.id === id)[0]) || { id: id };
 
   /** Best guess of today in Phnom Penh before the server answers. */
@@ -356,7 +358,7 @@
     // Each hall column gets at least 62px; with many halls the grid scrolls sideways and the time column stays.
     grid.style.minWidth = (44 + d.halls.length * 62) + 'px';
     grid.appendChild(el('thead', null, [
-      el('tr', null, [el('th', { text: t('time') })].concat(d.halls.map(h => el('th', { text: hallName(h) })))),
+      el('tr', null, [el('th', { text: t('time') })].concat(d.halls.map(h => el('th', { class: 'hallhead', text: hallHead(h) })))),
     ]));
     const body = el('tbody');
     const covered = {};

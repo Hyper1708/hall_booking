@@ -43,13 +43,15 @@
 
   // ------------------------------------------------------------- helpers
 
+  /** The app always opens in Khmer; the language button switches for this visit only. */
   function pickLang() {
-    const saved = store.get('lang');
-    if (saved && I18N[saved]) return saved;
-    const code = String((tgUser && tgUser.language_code) || navigator.language || 'en').toLowerCase();
-    return code.indexOf('km') === 0 && I18N.km ? 'km' : LANGS[0];
+    return I18N.km ? 'km' : LANGS[0];
   }
   const nextLang = () => LANGS[(LANGS.indexOf(state.lang) + 1) % LANGS.length];
+
+  /** Numbers the app writes (dates, times, counts) use Khmer digits in Khmer mode. Text people typed is never changed. */
+  const KH_DIGITS = '០១២៣៤៥៦៧៨៩';
+  const num = v => (state.lang === 'km' ? String(v).replace(/[0-9]/g, d => KH_DIGITS[d]) : String(v));
 
   function t(key, vars) {
     const dict = I18N[state.lang] || I18N.en;
@@ -81,9 +83,12 @@
     const ms = parseYmd(s);
     if (ms === null) return s;
     const d = new Date(ms);
-    return t('days')[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + t('months')[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
+    return t('days')[d.getUTCDay()] + ' ' + num(d.getUTCDate()) + ' ' + t('months')[d.getUTCMonth()] + ' ' + num(d.getUTCFullYear());
   }
-  const fmtMonth = ym => t('months')[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4);
+  const fmtMonth = ym => t('months')[Number(ym.slice(5, 7)) - 1] + ' ' + num(ym.slice(0, 4));
+  /** '09:00' for display; values sent to the server stay '09:00'. */
+  const hourText = h => num(hourStr(h));
+  const timeText = b => num(b.start + '–' + b.end);
   const hallName = h => (h && (h['name_' + state.lang] || h.name_en || h.id)) || '?';
   const hallById = id => (state.data && state.data.halls.filter(h => h.id === id)[0]) || { id: id };
 
@@ -226,7 +231,7 @@
     const rows = [
       [t('hall'), hallName(hallById(b.hall))],
       [t('date'), fmtDMY(b.date)],
-      [t('time'), b.start + '–' + b.end],
+      [t('time'), timeText(b)],
       [t('department'), b.department],
       [t('bookedBy'), b.name],
       [t('audience'), b.audience || '—'],
@@ -283,11 +288,11 @@
       if (date === opts.selected) cls.push('sel');
       let label = fmtDate(date);
       if (hol) label += ' · ' + t('holiday') + ': ' + (hol[state.lang] || hol.en);
-      if (count) label += ' · ' + t('nBookings', { n: count });
+      if (count) label += ' · ' + t('nBookings', { n: num(count) });
       const props = { type: 'button', class: cls.join(' '), 'aria-label': label, title: label };
       if (off) props.disabled = 'disabled';
       else props.onclick = () => opts.onPick(date);
-      grid.appendChild(el('button', props, [el('span', { text: String(i) }), count ? el('i', { class: 'dot' }) : null]));
+      grid.appendChild(el('button', props, [el('span', { text: num(i) }), count ? el('i', { class: 'dot' }) : null]));
     }
   }
 
@@ -301,7 +306,7 @@
   function fmtDMY(s) {
     const ms = parseYmd(s);
     if (ms === null) return '';
-    return s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) + ' (' + t('days')[new Date(ms).getUTCDay()] + ')';
+    return num(s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4)) + ' (' + t('days')[new Date(ms).getUTCDay()] + ')';
   }
 
   /** The booking form's own date picker (the browser's date box follows the phone's locale). */
@@ -352,7 +357,7 @@
     const covered = {};
     const holiday = !!d.holidays[state.day];
     for (let h = d.settings.openHour; h < d.settings.closeHour; h++) {
-      const row = el('tr', null, [el('th', { class: 'time', text: hourStr(h) })]);
+      const row = el('tr', null, [el('th', { class: 'time', text: hourText(h) })]);
       d.halls.forEach(hall => {
         if (covered[hall.id + '|' + h]) return;
         const b = d.bookings.filter(x => x.hall === hall.id && x.date === state.day &&
@@ -363,20 +368,20 @@
           const show = () => showDetails(b);
           row.appendChild(el('td', {
             class: 'busy' + (b.mine ? ' mine' : ''), rowspan: String(span),
-            role: 'button', tabindex: '0', 'aria-label': hallName(hall) + ' ' + b.start + '–' + b.end + ' ' + b.department,
+            role: 'button', tabindex: '0', 'aria-label': hallName(hall) + ' ' + timeText(b) + ' ' + b.department,
             onclick: show,
             onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } },
           }, [
             el('div', { class: 'who', text: b.department }),
             el('div', { class: 'sub', text: b.name }),
-            el('div', { class: 'sub', text: b.start + '–' + b.end }),
+            el('div', { class: 'sub', text: timeText(b) }),
           ]));
         } else if (holiday || isPastHour(h)) {
           row.appendChild(el('td', { class: 'closed' }));
         } else {
           const open = () => openForm(hall.id, h);
           row.appendChild(el('td', {
-            class: 'free', role: 'button', tabindex: '0', 'aria-label': hallName(hall) + ' ' + hourStr(h),
+            class: 'free', role: 'button', tabindex: '0', 'aria-label': hallName(hall) + ' ' + hourText(h),
             onclick: open,
             onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } },
           }));
@@ -394,7 +399,7 @@
     state.mine.forEach(b => {
       list.appendChild(el('li', null, [
         el('div', { class: 'jump', role: 'button', tabindex: '0', onclick: () => goDay(b.date) }, [
-          el('div', { class: 'who', text: fmtDate(b.date) + ' · ' + b.start + '–' + b.end }),
+          el('div', { class: 'who', text: fmtDate(b.date) + ' · ' + timeText(b) }),
           el('div', { class: 'sub', text: hallName(hallById(b.hall)) + ' · ' + b.department }),
         ]),
         el('button', { type: 'button', class: 'danger', text: t('cancelBooking'), onclick: () => cancel(b) }),
@@ -405,10 +410,10 @@
   function reasonText(r) {
     switch (r.code) {
       case 'MISSING': return t('r_MISSING_' + r.field);
-      case 'OUTSIDE_HOURS': return t('r_OUTSIDE_HOURS', { open: r.open, close: r.close });
-      case 'TOO_FAR': return t('r_TOO_FAR', { days: r.days });
+      case 'OUTSIDE_HOURS': return t('r_OUTSIDE_HOURS', { open: num(r.open), close: num(r.close) });
+      case 'TOO_FAR': return t('r_TOO_FAR', { days: num(r.days) });
       case 'HOLIDAY': return t('r_HOLIDAY', { name: r[state.lang] || r.en });
-      case 'CLASH': return t('r_CLASH', { start: r.start, end: r.end, department: r.department, name: r.name });
+      case 'CLASH': return t('r_CLASH', { start: num(r.start), end: num(r.end), department: r.department, name: r.name });
       default: return t('r_' + r.code);
     }
   }
@@ -442,7 +447,7 @@
     const startSel = $('f-start'), keepStart = hour != null ? hourStr(hour) : startSel.value;
     startSel.textContent = '';
     for (let h = d.settings.openHour; h < d.settings.closeHour; h++) {
-      startSel.appendChild(el('option', { value: hourStr(h), text: hourStr(h) }));
+      startSel.appendChild(el('option', { value: hourStr(h), text: hourText(h) }));
     }
     if (keepStart) startSel.value = keepStart;
     fillEnd(hour != null ? hourStr(hour + 1) : $('f-end').value);
@@ -462,7 +467,7 @@
     const s = hourOf($('f-start').value || hourStr(d.settings.openHour));
     endSel.textContent = '';
     for (let h = s + 1; h <= d.settings.closeHour; h++) {
-      endSel.appendChild(el('option', { value: hourStr(h), text: hourStr(h) }));
+      endSel.appendChild(el('option', { value: hourStr(h), text: hourText(h) }));
     }
     endSel.value = keep && hourOf(keep) > s && hourOf(keep) <= d.settings.closeHour ? keep : hourStr(s + 1);
   }
@@ -523,7 +528,7 @@
       if (m) m.bookings.push(b);
       state.mine = state.mine.concat([b]).sort((x, y) => (x.date + x.start < y.date + y.start ? -1 : 1));
       markStale(monthOf(b.date));
-      showNotice(t('booked', { hall: hallName(hallById(b.hall)), date: fmtDate(b.date), start: b.start, end: b.end }), 'ok');
+      showNotice(t('booked', { hall: hallName(hallById(b.hall)), date: fmtDate(b.date), start: num(b.start), end: num(b.end) }), 'ok');
       goDay(b.date);
       return;
     }
@@ -554,7 +559,6 @@
 
   $('lang').addEventListener('click', () => {
     state.lang = nextLang();
-    store.set('lang', state.lang);
     render();
   });
   $('prev').addEventListener('click', () => { if (state.day) goDay(addDays(state.day, -1)); });

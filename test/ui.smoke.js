@@ -92,6 +92,22 @@ function fakeApi(body) {
 
   // One request for the month, one for next month in the background.
   assert.deepEqual(listCalls(), ['2026-11-01..2026-11-30', '2026-12-01..2026-12-31']);
+
+  // Opens in Khmer, with Khmer digits for dates, times and counts; typed text is untouched.
+  assert.equal(await page.textContent('h1'), 'ការកក់សាល');
+  assert.equal(await page.textContent('#dayLabel'), 'សុក្រ ២៧ វិច្ឆិកា ២០២៦');
+  assert.equal(await page.textContent('#grid tbody tr:first-child th'), '០៧:០០');
+  assert.match(await page.textContent('#grid td.busy'), /^Finance.*០៩:០០–១១:០០$/);
+  await page.click('#dayBtn');
+  assert.equal(await page.textContent('#calTitle'), 'វិច្ឆិកា ២០២៦');
+  assert.equal(await page.textContent('#calGrid .day >> nth=26'), '២៧');
+  await page.click('#dayBtn');
+  await page.click('#openForm');
+  assert.equal(await page.textContent('#f-dateText'), '២៧/១១/២០២៦ (សុក្រ)');
+  assert.equal(await page.$eval('#f-start option', o => o.textContent + '|' + o.value), '០៧:០០|07:00');
+  await page.click('#f-close');
+  await page.click('#lang'); // English for the checks below
+
   assert.equal(await page.textContent('#dayLabel'), 'Fri 27 Nov 2026');
 
   // Grid: 3 halls, 11 hours (07-17), Finance block spans 2 rows, past hours closed.
@@ -167,7 +183,7 @@ function fakeApi(body) {
   assert.match(await page.textContent('#grid thead'), /សាល ២/);
   assert.equal(await page.textContent('#lang'), 'English');
   await page.click('#dayBtn');
-  assert.equal(await page.textContent('#calTitle'), 'វិច្ឆិកា 2026');
+  assert.equal(await page.textContent('#calTitle'), 'វិច្ឆិកា ២០២៦');
   await page.click('#dayBtn');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'ui-km-incomplete.png'), fullPage: true });
 

@@ -9,7 +9,7 @@ Book the university's halls from a Telegram group. First come, first served.
   - the bookings 3 days ahead.
 - Send **`/remind`** (or just `remind` / `រំលឹក`) in the group and the bot answers, within about a minute, with every booking for the next 7 days, today included.
 - Cambodian public holidays update by themselves every week.
-- English and Khmer, switched with one button. More languages: add a block in `docs/i18n.js`.
+- Opens in **Khmer**, with Khmer digits for dates and times (០២/១២/២០២៦, ០៩:០០). One button switches to English for that visit. More languages: add a block in `docs/i18n.js`.
 
 Nothing to host: the data is a Google Sheet, the server is Google Apps Script, and the page is on GitHub Pages. All free.
 

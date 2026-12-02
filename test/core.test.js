@@ -120,7 +120,7 @@ test('messages show the attendees and the event, shortened for Telegram', () => 
   const digest = Core.dailyDigest({ today: '2026-12-02', noticeDays: 3, lang: 'en', halls: [halls[0]], bookings: [b], holidays: {} });
   assert.match(digest, /• 09:00–10:00 HR \(Dara\) · Mr\. Sok \(guest\), Board of directors · Annual meeting\n/);
   const week = Core.weekReport({ today: '2026-12-02', days: 1, lang: 'km', halls: [halls[0]], bookings: [b], holidays: {} });
-  assert.match(week, /• សាល ១ 09:00–10:00 HR \(Dara\) · Mr\. Sok \(guest\), Board of directors · Annual meeting$/);
+  assert.match(week, /• សាល ១ ០៩:០០–១០:០០ HR \(Dara\) · Mr\. Sok \(guest\), Board of directors · Annual meeting$/);
   assert.equal(Core.bookingMessage('newBooking', Object.assign({}, b, { audience: 'y'.repeat(800), event: '' }), halls[0], 'en').split('\n')[4].length, 'Attendees: '.length + 300);
 });
 
@@ -222,7 +222,7 @@ test('messages escape HTML from user input', () => {
   const b = { hall: 'H1', date: '2026-12-02', start: '09:00', end: '10:00', name: '<b>x</b>', department: 'R&D' };
   const msg = Core.bookingMessage('newBooking', b, halls[0], 'en');
   assert.equal(msg, '<b>New booking</b>\nHall 1\nWed 2 Dec 2026, 09:00–10:00\nR&amp;D (&lt;b&gt;x&lt;/b&gt;)');
-  assert.match(Core.bookingMessage('newBooking', b, halls[0], 'both'), /^<b>ការកក់ថ្មី \/ New booking<\/b>\nសាល ១ \/ Hall 1\nពុធ 2 ធ្នូ 2026 \/ Wed 2 Dec 2026/);
+  assert.match(Core.bookingMessage('newBooking', b, halls[0], 'both'), /^<b>ការកក់ថ្មី \/ New booking<\/b>\nសាល ១ \/ Hall 1\nពុធ ២ ធ្នូ ២០២៦ \/ Wed 2 Dec 2026, 09:00–10:00/);
 });
 
 test('daily digest: today for cleaners, then notice days ahead, with holiday line', () => {
@@ -262,7 +262,7 @@ test('/remind: 7 days from today, sorted by time, holidays marked, empty days sh
     '<b>Wed 2 Dec 2026</b>\n• Hall 1 09:00–10:00 R&amp;D (Z)',
   ].join('\n\n'));
   assert.match(Core.weekReport({ today: '2026-11-26', days: 1, lang: 'km', halls, bookings: list, holidays: {} }),
-    /^<b>ការកក់ 1 ថ្ងៃខាងមុខ<\/b>\n\n<b>ព្រហស្បតិ៍ 26 វិច្ឆិកា 2026<\/b>\n• សាល ១ 08:00–10:00/);
+    /^<b>ការកក់ ១ ថ្ងៃខាងមុខ<\/b>\n\n<b>ព្រហស្បតិ៍ ២៦ វិច្ឆិកា ២០២៦<\/b>\n• សាល ១ ០៨:០០–១០:០០/);
 });
 
 test('/remind: a very long week is cut at a day boundary below Telegram\'s limit', () => {
@@ -277,6 +277,17 @@ test('/remind: a very long week is cut at a day boundary below Telegram\'s limit
   assert.ok(text.length <= 3900, 'length ' + text.length);
   assert.ok(text.endsWith('\n\n…'));
   assert.equal((text.match(/<b>/g) || []).length, (text.match(/<\/b>/g) || []).length, 'no tag cut in half');
+});
+
+test('Khmer digits: only in Khmer text; user text and English untouched', () => {
+  assert.equal(Core.khDigits('02/12/2026 09:00'), '០២/១២/២០២៦ ០៩:០០');
+  const b = { hall: 'H1', date: '2026-12-02', start: '09:00', end: '10:00', name: 'Team 2', department: 'IT 3', status: 'active' };
+  assert.equal(Core.bookingMessage('newBooking', b, halls[0], 'km'), '<b>ការកក់ថ្មី</b>\nសាល ១\nពុធ ២ ធ្នូ ២០២៦, ០៩:០០–១០:០០\nIT 3 (Team 2)');
+  assert.equal(Core.bookingMessage('newBooking', b, halls[0], 'en'), '<b>New booking</b>\nHall 1\nWed 2 Dec 2026, 09:00–10:00\nIT 3 (Team 2)');
+  assert.match(Core.dailyDigest({ today: '2026-12-02', noticeDays: 3, lang: 'both', halls: [halls[0]], bookings: [b], holidays: {} }),
+    /^<b>សាលត្រូវរៀបចំថ្ងៃនេះ \/ Halls to prepare today<\/b>\nពុធ ២ ធ្នូ ២០២៦ \/ Wed 2 Dec 2026\n<b>សាល ១ \/ Hall 1<\/b>\n• 09:00–10:00 IT 3/);
+  assert.match(Core.dailyDigest({ today: '2026-12-02', noticeDays: 3, lang: 'both', halls: [halls[0]], bookings: [], holidays: {} }),
+    /<b>ការកក់ ៣ ថ្ងៃទៀត \/ Bookings in 3 days<\/b>/);
 });
 
 test('command parsing', () => {

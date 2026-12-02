@@ -299,15 +299,23 @@ var Core = (function () {
   const escapeHtml = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   /** lang 'both' -> "khmer / english" (once if both are the same). */
+  const KH_DIGITS = '០១២៣៤៥៦៧៨៩';
+  /** '2026' -> '២០២៦'. */
+  const khDigits = s => String(s).replace(/[0-9]/g, d => KH_DIGITS[d]);
+  /** Khmer digits for the Khmer text, ASCII digits for English. */
+  const digitsFor = (l, s) => (l === 'km' ? khDigits(s) : String(s));
+  /** '09:00–10:00'; Khmer digits only when the whole post is Khmer (lines are shared in 'both'). */
+  const timeRange = (b, lang) => digitsFor(lang, b.start + '–' + b.end);
+
   function inLang(lang, fn) {
     if (lang !== 'both') return fn(BOT_TEXT[lang] ? lang : 'en');
     const km = fn('km'), en = fn('en');
     return km === en ? en : km + ' / ' + en;
   }
-  const label = (key, lang, n) => inLang(lang, l => BOT_TEXT[l][key].replace('{n}', n));
+  const label = (key, lang, n) => inLang(lang, l => BOT_TEXT[l][key].replace('{n}', digitsFor(l, n)));
   const dateLabel = (s, lang) => inLang(lang, l => {
     const T = BOT_TEXT[l], dt = new Date(parseDate(s));
-    return T.days[dt.getUTCDay()] + ' ' + dt.getUTCDate() + ' ' + T.months[dt.getUTCMonth()] + ' ' + dt.getUTCFullYear();
+    return T.days[dt.getUTCDay()] + ' ' + digitsFor(l, dt.getUTCDate()) + ' ' + T.months[dt.getUTCMonth()] + ' ' + digitsFor(l, dt.getUTCFullYear());
   });
   const hallLabel = (hall, lang) => inLang(lang, l => (hall && (hall['name_' + l] || hall.name_en || hall.id)) || '?');
   const holidayLabel = (h, lang) => inLang(lang, l => h[l] || h.en);
@@ -317,7 +325,7 @@ var Core = (function () {
     const lines = [
       '<b>' + escapeHtml(label(kind, lang)) + '</b>',
       escapeHtml(hallLabel(hall, lang)),
-      escapeHtml(dateLabel(b.date, lang) + ', ' + b.start + '–' + b.end),
+      escapeHtml(dateLabel(b.date, lang) + ', ' + timeRange(b, lang)),
       escapeHtml(b.department + ' (' + b.name + ')'),
     ];
     if (b.audience) lines.push(escapeHtml(label('peopleLabel', lang) + ': ' + shorten(b.audience, 300)));
@@ -352,7 +360,7 @@ var Core = (function () {
         const name = '<b>' + escapeHtml(hallLabel(h, o.lang)) + '</b>';
         if (!list.length) { lines.push(name + ': ' + escapeHtml(label('none', o.lang))); return; }
         lines.push(name);
-        list.forEach(b => lines.push('• ' + escapeHtml(b.start + '–' + b.end + ' ' + b.department + ' (' + b.name + ')' + extras(b))));
+        list.forEach(b => lines.push('• ' + escapeHtml(timeRange(b, o.lang) + ' ' + b.department + ' (' + b.name + ')' + extras(b))));
       });
       return lines.join('\n');
     };
@@ -381,7 +389,7 @@ var Core = (function () {
         .sort((a, b) => toMinutes(a.start) - toMinutes(b.start) || order(a.hall) - order(b.hall));
       const lines = ['<b>' + escapeHtml(dateLabel(date, o.lang)) + '</b>' + (list.length ? '' : ': ' + escapeHtml(label('none', o.lang)))];
       if (hol) lines.push(escapeHtml(label('holiday', o.lang) + ': ' + holidayLabel(hol, o.lang)));
-      list.forEach(b => lines.push('• ' + escapeHtml(hallLabel(hallOf(b.hall), o.lang) + ' ' + b.start + '–' + b.end + ' ' + b.department + ' (' + b.name + ')' + extras(b))));
+      list.forEach(b => lines.push('• ' + escapeHtml(hallLabel(hallOf(b.hall), o.lang) + ' ' + timeRange(b, o.lang) + ' ' + b.department + ' (' + b.name + ')' + extras(b))));
       const block = lines.join('\n');
       if (size + block.length + 2 > MAX_MESSAGE) { blocks.push('…'); break; }
       blocks.push(block);
@@ -482,6 +490,7 @@ var Core = (function () {
     mergeHolidays: mergeHolidays,
     holidayMap: holidayMap,
     escapeHtml: escapeHtml,
+    khDigits: khDigits,
     bookingMessage: bookingMessage,
     dailyDigest: dailyDigest,
     weekReport: weekReport,

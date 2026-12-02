@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600&display=swap">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <header class="bar">
@@ -45,6 +45,15 @@
   <div id="holiday" class="holiday" hidden></div>
   <div class="gridwrap"><table id="grid" class="grid"></table></div>
   <p class="hint" data-t="hint"></p>
+
+  <section id="details" class="card details" hidden aria-live="polite">
+    <div class="details-head">
+      <h2 data-t="details"></h2>
+      <button id="d-close" class="chip" type="button" data-t="close"></button>
+    </div>
+    <dl id="d-list"></dl>
+    <p id="d-event" class="event-text"></p>
+  </section>
   <button id="openForm" class="primary wide" type="button" data-t="bookHall"></button>
 
   <section id="formbox" class="card" hidden>
@@ -72,6 +81,17 @@
       </div>
       <label><span data-t="name"></span><input id="f-name" maxlength="60" autocomplete="name"></label>
       <label><span data-t="department"></span><input id="f-dept" maxlength="60"></label>
+      <label><span data-t="audience"></span>
+        <select id="f-aud">
+          <option value="" data-t="chooseAudience"></option>
+          <option value="guest" data-t="aud_guest"></option>
+          <option value="management" data-t="aud_management"></option>
+          <option value="staff" data-t="aud_staff"></option>
+        </select>
+      </label>
+      <label><span data-t="event"></span>
+        <textarea id="f-event" rows="3" maxlength="45000" data-tp="eventHint"></textarea>
+      </label>
       <div id="result" class="result" hidden></div>
       <div class="row">
         <button id="f-submit" class="primary" type="submit" data-t="submit"></button>
@@ -86,8 +106,8 @@
   </section>
 
   <!-- ?v= makes phones load the new files after an update. Raise it on every change. -->
-  <script src="config.js?v=3"></script>
-  <script src="i18n.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="config.js?v=4"></script>
+  <script src="i18n.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

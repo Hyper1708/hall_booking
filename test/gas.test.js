@@ -235,6 +235,47 @@ test('group Book button: when the bot may not pin, the person is told to pin it'
   assert.equal(bad.sent.length, 0);
 });
 
+/** A sheet like Apps Script's, enough for header_, ensureHeaders_ and appendBooking_. Throws past its size, like the real one. */
+function fakeSheet(rows, maxCols) {
+  const data = rows.map(r => r.slice());
+  let maxC = maxCols, maxR = 100;
+  const lastCol = () => Math.max(0, ...data.map(r => { let n = r.length; while (n && (r[n - 1] == null || r[n - 1] === '')) n--; return n; }));
+  return {
+    data,
+    getLastColumn: lastCol,
+    getLastRow: () => data.length,
+    getMaxColumns: () => maxC,
+    getMaxRows: () => maxR,
+    insertColumnsAfter: (c, n) => { maxC += n; },
+    insertRowsAfter: (r, n) => { maxR += n; },
+    getRange(r, c, nr, nc) {
+      nr = nr || 1; nc = nc || 1;
+      if (c - 1 + nc > maxC || r - 1 + nr > maxR) throw new Error('out of bounds');
+      return {
+        getDisplayValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => String(((data[r - 1 + i] || [])[c - 1 + j]) ?? ''))),
+        setNumberFormat() { return this; },
+        setFontWeight() { return this; },
+        setValues(v) { v.forEach((row, i) => row.forEach((val, j) => { (data[r - 1 + i] = data[r - 1 + i] || [])[c - 1 + j] = val; })); return this; },
+      };
+    },
+  };
+}
+
+test('old Bookings tab: the first new booking adds the audience and event columns, then fills them', () => {
+  const g = makeGas();
+  const OLD = ['id', 'hall', 'date', 'start', 'end', 'name', 'department', 'tg_user_id', 'status', 'created_at', 'cancelled_at'];
+  const sh = fakeSheet([OLD, ['x', 'H1', '2026-11-27', '08:00', '09:00', 'A', 'HR', '7', 'active', 't', '']], 11);
+  g.ctx.sheet_ = () => sh;
+  g.ctx.appendBooking_({ id: 'n1', hall: 'H5', date: '2026-12-03', start: '09:00', end: '10:00', name: 'Dara', department: 'Rector Office',
+    tg_user_id: '7', status: 'active', created_at: 't2', cancelled_at: '', audience: 'guest', event: 'Line 1\n- Line 2' });
+  assert.deepEqual(sh.data[0], OLD.concat(['audience', 'event']));
+  assert.deepEqual(sh.data[1].length, 11, 'old row untouched');
+  assert.deepEqual(sh.data[2], ['n1', 'H5', '2026-12-03', '09:00', '10:00', 'Dara', 'Rector Office', '7', 'active', 't2', '', 'guest', 'Line 1\n- Line 2']);
+  g.ctx.appendBooking_({ id: 'n2', audience: 'staff', event: '' });
+  assert.deepEqual(sh.data[0].length, 13, 'columns added once');
+  assert.equal(sh.data[3][11], 'staff');
+});
+
 test('mini app: a correctly signed request from a group member gets the month', () => {
   const g = makeGas();
   const fields = { auth_date: String(Math.floor(Date.now() / 1000) - 10), user: JSON.stringify({ id: 7, first_name: 'សុខា' }) };

@@ -17,7 +17,7 @@ const existing = [
 const ctx = (extra) => Object.assign({
   halls, holidays: {}, bookings: existing, settings, now: { date: '2026-11-25', minutes: 8 * 60 },
 }, extra);
-const req = (extra) => Object.assign({ hall: 'H2', date: '2026-12-02', start: '11:00', end: '12:00', name: 'Vanna', department: 'HR' }, extra);
+const req = (extra) => Object.assign({ hall: 'H2', date: '2026-12-02', start: '11:00', end: '12:00', name: 'Vanna', department: 'HR', audience: 'staff' }, extra);
 const codes = r => r.reasons.map(x => x.code);
 
 test('settings defaults and bounds', () => {
@@ -83,7 +83,39 @@ test('missing fields, inactive hall, bad formats', () => {
   assert.deepEqual(codes(Core.checkBooking(req({ name: '  ', department: '' }), ctx())), ['MISSING', 'MISSING']);
   assert.deepEqual(codes(Core.checkBooking(req({ hall: 'H3' }), ctx())), ['BAD_HALL']);
   assert.deepEqual(codes(Core.checkBooking(req({ date: '2026-13-01', start: '9:30' }), ctx())), ['BAD_DATE', 'BAD_TIME']);
-  assert.deepEqual(codes(Core.checkBooking(null, ctx())), ['BAD_HALL', 'MISSING', 'MISSING', 'BAD_DATE', 'BAD_TIME']);
+  assert.deepEqual(codes(Core.checkBooking(null, ctx())), ['BAD_HALL', 'MISSING', 'MISSING', 'MISSING', 'BAD_DATE', 'BAD_TIME']);
+});
+
+test('"For" must be guest, management or staff', () => {
+  ['guest', 'management', 'staff'].forEach(a => assert.equal(Core.checkBooking(req({ audience: a }), ctx()).ok, true, a));
+  ['', 'Guest', 'boss', undefined].forEach(a => {
+    assert.deepEqual(Core.checkBooking(req({ audience: a }), ctx()).reasons, [{ code: 'MISSING', field: 'audience' }], String(a));
+  });
+});
+
+test('event information: optional, keeps line breaks and list dashes, capped at the sheet cell size', () => {
+  assert.equal(Core.checkBooking(req({ event: undefined }), ctx()).req.event, '');
+  const text = '  Annual meeting\r\n- 80 people\r\n- Projector\u0007\n\n\n\n\nThanks  ';
+  assert.equal(Core.checkBooking(req({ event: text }), ctx()).req.event, 'Annual meeting\n- 80 people\n- Projector\n\n\nThanks');
+  assert.equal(Core.cleanLongText('=SUM(A1)'), '=SUM(A1)', 'plain-text cells never run it');
+  assert.equal(Core.cleanLongText('x'.repeat(60000)).length, Core.MAX_EVENT);
+  assert.equal(Core.cleanLongText('ក'.repeat(10)), 'ក'.repeat(10));
+});
+
+test('messages show who it is for and the event, shortened for Telegram', () => {
+  const b = { hall: 'H1', date: '2026-12-02', start: '09:00', end: '10:00', name: 'Dara', department: 'HR',
+    audience: 'guest', event: 'Annual meeting\nwith <partners> & ' + 'x'.repeat(1500), status: 'active' };
+  const msg = Core.bookingMessage('newBooking', b, halls[0], 'en');
+  const lines = msg.split('\n');
+  assert.equal(lines[4], 'For: Guest');
+  assert.ok(lines[5].startsWith('Event: Annual meeting'));
+  assert.match(msg, /with &lt;partners&gt; &amp; x+…$/);
+  assert.ok(msg.length < 1300, 'event cut to 1000 characters');
+  assert.match(Core.bookingMessage('newBooking', b, halls[0], 'both'), /\nសម្រាប់ \/ For: ភ្ញៀវ \/ Guest\n/);
+  const digest = Core.dailyDigest({ today: '2026-12-02', noticeDays: 3, lang: 'en', halls: [halls[0]], bookings: [b], holidays: {} });
+  assert.match(digest, /• 09:00–10:00 HR \(Dara\) · Guest · Annual meeting\n/);
+  const week = Core.weekReport({ today: '2026-12-02', days: 1, lang: 'km', halls: [halls[0]], bookings: [b], holidays: {} });
+  assert.match(week, /• សាល ១ 09:00–10:00 HR \(Dara\) · ភ្ញៀវ · Annual meeting$/);
 });
 
 test('text cleaning blocks formulas and control characters, keeps Khmer', () => {

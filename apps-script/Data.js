@@ -4,10 +4,18 @@
  * Columns are found by header name, so the admin can reorder them.
  */
 const SHEETS = {
-  Bookings: ['id', 'hall', 'date', 'start', 'end', 'name', 'department', 'tg_user_id', 'status', 'created_at', 'cancelled_at'],
+  Bookings: ['id', 'hall', 'date', 'start', 'end', 'name', 'department', 'tg_user_id', 'status', 'created_at', 'cancelled_at', 'audience', 'event'],
   Halls: ['id', 'name_en', 'name_km', 'active'],
   Holidays: ['date', 'name_en', 'name_km', 'source', 'enabled'],
   Settings: ['key', 'value'],
+};
+
+/**
+ * Columns added by later versions. A sheet made by an older version may not have
+ * them yet: reading still works, and the first write adds them (ensureHeaders_).
+ */
+const ADDED_COLUMNS = {
+  Bookings: ['audience', 'event'],
 };
 
 function prop_(key) {
@@ -34,7 +42,8 @@ function readRows_(name) {
   const values = sheet_(name).getDataRange().getDisplayValues();
   const head = values[0].map(h => h.trim());
   SHEETS[name].forEach(col => {
-    if (head.indexOf(col) < 0) throw new Error('Sheet "' + name + '" has no column "' + col + '".');
+    const optional = (ADDED_COLUMNS[name] || []).indexOf(col) >= 0;
+    if (!optional && head.indexOf(col) < 0) throw new Error('Sheet "' + name + '" has no column "' + col + '".');
   });
   return values.slice(1).map((row, i) => {
     const o = { _row: i + 2 };
@@ -68,9 +77,21 @@ function ensureRows_(sh, lastRowNeeded) {
   if (lastRowNeeded > max) sh.insertRowsAfter(max, lastRowNeeded - max + 100);
 }
 
+/** Add missing header cells at the end of row 1. Returns the header row. */
+function ensureHeaders_(sh, columns) {
+  const head = header_(sh);
+  const missing = columns.filter(c => head.indexOf(c) < 0);
+  if (!missing.length) return head;
+  const last = sh.getLastColumn();
+  const need = last + missing.length;
+  if (sh.getMaxColumns() < need) sh.insertColumnsAfter(sh.getMaxColumns(), need - sh.getMaxColumns());
+  sh.getRange(1, last + 1, 1, missing.length).setNumberFormat('@').setValues([missing]).setFontWeight('bold');
+  return header_(sh);
+}
+
 function appendBooking_(b) {
   const sh = sheet_('Bookings');
-  const row = header_(sh).map(h => (b[h] == null ? '' : String(b[h])));
+  const row = ensureHeaders_(sh, SHEETS.Bookings).map(h => (b[h] == null ? '' : String(b[h])));
   const at = sh.getLastRow() + 1;
   ensureRows_(sh, at);
   sh.getRange(at, 1, 1, row.length).setNumberFormat('@').setValues([row]);

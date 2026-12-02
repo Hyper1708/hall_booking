@@ -19,7 +19,8 @@ const halls = [
   { id: 'H3', name_en: 'Hall 3', name_km: 'សាល ៣' },
 ];
 const bookings = [
-  { id: 'a', hall: 'H2', date: '2026-11-27', start: '09:00', end: '11:00', name: 'Dara', department: 'Finance', mine: false },
+  { id: 'a', hall: 'H2', date: '2026-11-27', start: '09:00', end: '11:00', name: 'Dara', department: 'Finance', mine: false,
+    audience: 'guest', event: 'Budget meeting with partners\n- 40 people\n- Projector and microphone' },
   { id: 'b', hall: 'H1', date: '2026-11-27', start: '13:00', end: '15:00', name: 'Me', department: 'IT', mine: true },
   { id: 'c', hall: 'H1', date: '2026-12-15', start: '08:00', end: '09:00', name: 'Sok', department: 'Library', mine: false },
 ];
@@ -100,6 +101,15 @@ function fakeApi(body) {
   assert.equal(await page.$$eval('#grid tbody tr:first-child td.closed', t => t.length), 3, '07:00 is past');
   assert.match(await page.textContent('#mine'), /IT/);
 
+  // Tap a booking: details card with who it is for and the full event text (line breaks kept).
+  assert.equal(await page.textContent('#grid td.busy .tag'), 'Guest');
+  await page.click('#grid td.busy');
+  assert.equal(await page.isVisible('#details'), true);
+  assert.match(await page.textContent('#d-list'), /HallHall 2Date27\/11\/2026 \(Fri\)Time09:00–11:00DepartmentFinanceBooked byDaraForGuest/);
+  assert.equal(await page.$eval('#d-event', n => n.innerText), 'Budget meeting with partners\n- 40 people\n- Projector and microphone');
+  await page.click('#d-close');
+  assert.equal(await page.isVisible('#details'), false);
+
   // Calendar: open, marks, jump to another month and day with no new request.
   await page.click('#dayBtn');
   assert.equal(await page.isVisible('#cal'), true);
@@ -134,13 +144,20 @@ function fakeApi(body) {
   assert.equal(await page.inputValue('#f-end'), '12:00');
   await page.fill('#f-name', 'Vanna');
   await page.fill('#f-dept', 'HR');
+  assert.equal(await page.inputValue('#f-aud'), '', '"For" starts empty');
+  await page.selectOption('#f-aud', 'management');
+  const longEvent = 'Board meeting\n' + 'Agenda item. '.repeat(400);
+  await page.fill('#f-event', longEvent);
+  const h = await page.$eval('#f-event', n => n.getBoundingClientRect().height);
+  assert.ok(h > 100, 'event box grows with text: ' + h);
   await page.click('#f-submit');
   await page.waitForSelector('#result:not([hidden])');
   assert.match(await page.textContent('#result'), /^Incomplete/);
   assert.equal(await page.$$eval('#result li', l => l.length), 2);
   assert.match(await page.textContent('#result'), /Already booked 09:00–11:00 by Finance \(Dara\)/);
   const sent = calls.filter(c => c.action === 'book')[0].booking;
-  assert.deepEqual(sent, { hall: 'H2', date: '2026-11-27', start: '11:00', end: '12:00', name: 'Vanna', department: 'HR' });
+  assert.deepEqual(sent, { hall: 'H2', date: '2026-11-27', start: '11:00', end: '12:00', name: 'Vanna', department: 'HR', audience: 'management', event: longEvent });
+  assert.equal(longEvent.length, 5214, 'long text is sent whole');
 
   // Language button: everything, including the open reasons and the calendar, switches to Khmer.
   assert.equal(await page.textContent('#lang'), 'ខ្មែរ');

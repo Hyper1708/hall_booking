@@ -38,6 +38,7 @@
     formCalMonth: null,
     busy: false,
     result: null,
+    detail: null,     // booking shown in the details card
   };
 
   // ------------------------------------------------------------- helpers
@@ -172,6 +173,7 @@
   /** Show a day. Instant when its month is loaded; otherwise load it. */
   function goDay(day) {
     if (!API || API.indexOf('PASTE_') >= 0) { showNotice(t('e_CONFIG'), 'error'); return; }
+    if (day !== state.day) state.detail = null;
     state.day = day;
     state.calMonth = monthOf(day);
     const ym = monthOf(day);
@@ -195,6 +197,7 @@
     document.documentElement.lang = state.lang;
     document.title = t('title');
     document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t(n.getAttribute('data-t')); });
+    document.querySelectorAll('[data-tp]').forEach(n => { n.setAttribute('placeholder', t(n.getAttribute('data-tp'))); });
     $('lang').textContent = I18N[nextLang()]._name;
     renderCalendar();
     if (!state.day) return;
@@ -212,6 +215,37 @@
     renderMine();
     if (!$('formbox').hidden) fillForm(false);
     renderResult();
+    renderDetails();
+  }
+
+  /** Who-it-is-for code -> label in the current language ('' if none). */
+  const audienceName = code => (code ? t('aud_' + code) : '');
+
+  /** Details card for one booking (state.detail): every field, full event text. */
+  function renderDetails() {
+    const box = $('details'), b = state.detail;
+    box.hidden = !b;
+    if (!b) return;
+    const rows = [
+      [t('hall'), hallName(hallById(b.hall))],
+      [t('date'), fmtDMY(b.date)],
+      [t('time'), b.start + '–' + b.end],
+      [t('department'), b.department],
+      [t('bookedBy'), b.name],
+      [t('audience'), audienceName(b.audience) || '—'],
+    ];
+    const list = $('d-list');
+    list.textContent = '';
+    rows.forEach(r => { list.appendChild(el('dt', { text: r[0] })); list.appendChild(el('dd', { text: r[1] })); });
+    const ev = $('d-event');
+    ev.textContent = b.event || t('noEvent');
+    ev.classList.toggle('empty', !b.event);
+  }
+
+  function showDetails(b) {
+    state.detail = b;
+    renderDetails();
+    $('details').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function renderCalendar() {
@@ -329,10 +363,17 @@
         if (b) {
           const span = Math.max(1, Math.min(hourOf(b.end), d.settings.closeHour) - h);
           for (let k = 1; k < span; k++) covered[hall.id + '|' + (h + k)] = true;
-          row.appendChild(el('td', { class: 'busy' + (b.mine ? ' mine' : ''), rowspan: String(span) }, [
+          const show = () => showDetails(b);
+          row.appendChild(el('td', {
+            class: 'busy' + (b.mine ? ' mine' : ''), rowspan: String(span),
+            role: 'button', tabindex: '0', 'aria-label': hallName(hall) + ' ' + b.start + '–' + b.end + ' ' + b.department,
+            onclick: show,
+            onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } },
+          }, [
             el('div', { class: 'who', text: b.department }),
             el('div', { class: 'sub', text: b.name }),
             el('div', { class: 'sub', text: b.start + '–' + b.end }),
+            b.audience ? el('div', { class: 'tag', text: audienceName(b.audience) }) : null,
           ]));
         } else if (holiday || isPastHour(h)) {
           row.appendChild(el('td', { class: 'closed' }));
@@ -414,6 +455,9 @@
       const tgName = tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : '';
       $('f-name').value = store.get('name') || tgName;
       $('f-dept').value = store.get('dept') || '';
+      $('f-aud').value = '';
+      $('f-event').value = '';
+      growEvent();
     }
   }
 
@@ -443,6 +487,13 @@
     return Math.min(h, d.settings.closeHour - 1);
   }
 
+  /** The event box grows with its text (up to 60% of the screen, then it scrolls). */
+  function growEvent() {
+    const box = $('f-event');
+    box.style.height = 'auto';
+    box.style.height = Math.min(box.scrollHeight + 2, Math.round(window.innerHeight * 0.6)) + 'px';
+  }
+
   function setBusy(on) {
     state.busy = on;
     $('f-submit').disabled = on;
@@ -458,6 +509,8 @@
       end: $('f-end').value,
       name: $('f-name').value.trim(),
       department: $('f-dept').value.trim(),
+      audience: $('f-aud').value,
+      event: $('f-event').value,
     };
     if (booking.name) store.set('name', booking.name);
     if (booking.department) store.set('dept', booking.department);
@@ -490,6 +543,7 @@
       haptic('success');
       const m = state.months[monthOf(b.date)];
       if (m) m.bookings = m.bookings.filter(x => x.id !== b.id);
+      if (state.detail && state.detail.id === b.id) state.detail = null;
       state.mine = state.mine.filter(x => x.id !== b.id);
       markStale(monthOf(b.date));
       showNotice(t('cancelled'), 'ok');
@@ -519,6 +573,8 @@
   $('calNext').addEventListener('click', () => openCalendarMonth(shiftMonth(state.calMonth, 1)));
   $('openForm').addEventListener('click', () => { if (state.data) openForm(state.data.halls[0] && state.data.halls[0].id, defaultHour()); });
   $('f-start').addEventListener('change', () => fillEnd($('f-end').value));
+  $('f-event').addEventListener('input', growEvent);
+  $('d-close').addEventListener('click', () => { state.detail = null; renderDetails(); });
   $('f-dateBtn').addEventListener('click', () => {
     state.formCalOpen = !state.formCalOpen;
     if (state.formCalOpen && state.data) openFormCalendarMonth(monthOf($('f-date').value || state.data.now.date));

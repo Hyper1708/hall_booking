@@ -61,7 +61,8 @@ function now_() {
 function publicBooking_(b, uid) {
   return {
     id: b.id, hall: b.hall, date: b.date, start: b.start, end: b.end,
-    name: b.name, department: b.department, mine: String(b.tg_user_id) === String(uid),
+    name: b.name, department: b.department, audience: b.audience || '', event: b.event || '',
+    mine: String(b.tg_user_id) === String(uid),
   };
 }
 

@@ -9,6 +9,10 @@ var Core = (function () {
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const HOUR_RE = /^([01]\d|2[0-3]):00$/;
   const MAX_TEXT = 60;
+  /** Who an event is for. Stored as these codes; shown with BOT_TEXT / i18n labels. */
+  const AUDIENCES = ['guest', 'management', 'staff'];
+  /** Google Sheets holds at most 50,000 characters in one cell. */
+  const MAX_EVENT = 45000;
   const DAY_MS = 86400000;
 
   const pad2 = n => (n < 10 ? '0' : '') + n;
@@ -49,6 +53,21 @@ var Core = (function () {
       .replace(/^[=+\-@]+\s*/, '')
       .slice(0, MAX_TEXT)
       .trim();
+  }
+
+  /**
+   * Long free text (event information): keeps line breaks and tabs, drops other
+   * control characters, at most MAX_EVENT characters. Leading "-" or "=" stay
+   * (a list often starts with "- "): every cell is plain text, so the sheet never
+   * runs it as a formula.
+   */
+  function cleanLongText(v) {
+    if (typeof v !== 'string') return '';
+    return v.replace(/\r\n?/g, '\n')
+      .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
+      .replace(/\n{4,}/g, '\n\n\n')
+      .trim()
+      .slice(0, MAX_EVENT);
   }
 
   /** Lowercase, no zero-width characters, no spaces or end punctuation around it. */
@@ -92,11 +111,14 @@ var Core = (function () {
       end: String(input.end || ''),
       name: cleanText(input.name),
       department: cleanText(input.department),
+      audience: String(input.audience || ''),
+      event: cleanLongText(input.event),
     };
     const reasons = [];
     if (!ctx.halls.some(h => h.id === req.hall && h.active)) reasons.push({ code: 'BAD_HALL' });
     if (!req.name) reasons.push({ code: 'MISSING', field: 'name' });
     if (!req.department) reasons.push({ code: 'MISSING', field: 'department' });
+    if (AUDIENCES.indexOf(req.audience) < 0) reasons.push({ code: 'MISSING', field: 'audience' });
     const dateOk = parseDate(req.date) !== null;
     const timeOk = HOUR_RE.test(req.start) && HOUR_RE.test(req.end);
     if (!dateOk) reasons.push({ code: 'BAD_DATE' });
@@ -247,6 +269,9 @@ var Core = (function () {
       today: 'Halls to prepare today',
       ahead: 'Bookings in {n} days',
       week: 'Bookings for the next {n} days',
+      forLabel: 'For',
+      eventLabel: 'Event',
+      aud: { guest: 'Guest', management: 'Management team', staff: 'Staff' },
       holiday: 'Holiday',
       none: '—',
       days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
@@ -258,6 +283,9 @@ var Core = (function () {
       today: 'សាលត្រូវរៀបចំថ្ងៃនេះ',
       ahead: 'ការកក់ {n} ថ្ងៃទៀត',
       week: 'ការកក់ {n} ថ្ងៃខាងមុខ',
+      forLabel: 'សម្រាប់',
+      eventLabel: 'កម្មវិធី',
+      aud: { guest: 'ភ្ញៀវ', management: 'ក្រុមគ្រប់គ្រង', staff: 'បុគ្គលិក' },
       holiday: 'ថ្ងៃឈប់សម្រាក',
       none: '—',
       days: ['អាទិត្យ', 'ច័ន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍'],
@@ -284,12 +312,35 @@ var Core = (function () {
 
   /** kind: 'newBooking' | 'cancelled'. Returns Telegram HTML. */
   function bookingMessage(kind, b, hall, lang) {
-    return [
+    const lines = [
       '<b>' + escapeHtml(label(kind, lang)) + '</b>',
       escapeHtml(hallLabel(hall, lang)),
       escapeHtml(dateLabel(b.date, lang) + ', ' + b.start + '–' + b.end),
       escapeHtml(b.department + ' (' + b.name + ')'),
-    ].join('\n');
+    ];
+    const aud = audienceLabel(b.audience, lang);
+    if (aud) lines.push(escapeHtml(label('forLabel', lang) + ': ' + aud));
+    if (b.event) lines.push(escapeHtml(label('eventLabel', lang) + ': ' + shorten(b.event, 1000)));
+    return lines.join('\n');
+  }
+
+  /** 'guest' -> 'Guest' (or both languages); unknown or empty -> ''. */
+  function audienceLabel(code, lang) {
+    return code && BOT_TEXT.en.aud[code] ? inLang(lang, l => BOT_TEXT[l].aud[code]) : '';
+  }
+  /** Cut long text at n characters with '…'. */
+  function shorten(s, n) {
+    s = String(s == null ? '' : s).trim();
+    return s.length > n ? s.slice(0, n - 1).replace(/\s+$/, '') + '…' : s;
+  }
+  /** " · Guest · first line of the event" for one-line lists; '' when neither is set. */
+  function extras(b, lang) {
+    const parts = [];
+    const aud = audienceLabel(b.audience, lang);
+    if (aud) parts.push(aud);
+    const first = String(b.event || '').split('\n')[0].trim();
+    if (first) parts.push(shorten(first, 60));
+    return parts.length ? ' · ' + parts.join(' · ') : '';
   }
 
   /** Morning post: today's halls for the cleaners, then bookings noticeDays ahead. */
@@ -305,7 +356,7 @@ var Core = (function () {
         const name = '<b>' + escapeHtml(hallLabel(h, o.lang)) + '</b>';
         if (!list.length) { lines.push(name + ': ' + escapeHtml(label('none', o.lang))); return; }
         lines.push(name);
-        list.forEach(b => lines.push('• ' + escapeHtml(b.start + '–' + b.end + ' ' + b.department + ' (' + b.name + ')')));
+        list.forEach(b => lines.push('• ' + escapeHtml(b.start + '–' + b.end + ' ' + b.department + ' (' + b.name + ')' + extras(b, o.lang))));
       });
       return lines.join('\n');
     };
@@ -334,7 +385,7 @@ var Core = (function () {
         .sort((a, b) => toMinutes(a.start) - toMinutes(b.start) || order(a.hall) - order(b.hall));
       const lines = ['<b>' + escapeHtml(dateLabel(date, o.lang)) + '</b>' + (list.length ? '' : ': ' + escapeHtml(label('none', o.lang)))];
       if (hol) lines.push(escapeHtml(label('holiday', o.lang) + ': ' + holidayLabel(hol, o.lang)));
-      list.forEach(b => lines.push('• ' + escapeHtml(hallLabel(hallOf(b.hall), o.lang) + ' ' + b.start + '–' + b.end + ' ' + b.department + ' (' + b.name + ')')));
+      list.forEach(b => lines.push('• ' + escapeHtml(hallLabel(hallOf(b.hall), o.lang) + ' ' + b.start + '–' + b.end + ' ' + b.department + ' (' + b.name + ')' + extras(b, o.lang))));
       const block = lines.join('\n');
       if (size + block.length + 2 > MAX_MESSAGE) { blocks.push('…'); break; }
       blocks.push(block);
@@ -427,6 +478,9 @@ var Core = (function () {
     checkBooking: checkBooking,
     checkCancel: checkCancel,
     byDateStart: byDateStart,
+    cleanLongText: cleanLongText,
+    AUDIENCES: AUDIENCES,
+    MAX_EVENT: MAX_EVENT,
     parseIcsHolidays: parseIcsHolidays,
     parseNager: parseNager,
     mergeHolidays: mergeHolidays,

@@ -2,7 +2,7 @@
 
 Book the university's halls from a Telegram group. First come, first served.
 
-- A **mini app** inside Telegram shows the halls by day, hour by hour. Tap a free hour, enter your name and department, book.
+- A **mini app** inside Telegram shows the halls by day, hour by hour. Tap a free hour, enter your name, department and the **Guest / Management team / Staff** names (required), add **event information** if you like (long text is fine), book. Tap any booking to see all its details.
 - If the hall is already taken, or the day is a public holiday, the booking is **Incomplete** and the app says why.
 - The **bot** posts in the group when someone books or cancels, and every morning it posts:
   - today's bookings per hall, so the cleaning staff know which halls to prepare;

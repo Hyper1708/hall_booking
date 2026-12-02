@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600&display=swap">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header class="bar">
@@ -82,12 +82,7 @@
       <label><span data-t="name"></span><input id="f-name" maxlength="60" autocomplete="name"></label>
       <label><span data-t="department"></span><input id="f-dept" maxlength="60"></label>
       <label><span data-t="audience"></span>
-        <select id="f-aud">
-          <option value="" data-t="chooseAudience"></option>
-          <option value="guest" data-t="aud_guest"></option>
-          <option value="management" data-t="aud_management"></option>
-          <option value="staff" data-t="aud_staff"></option>
-        </select>
+        <textarea id="f-aud" rows="2" maxlength="5000" data-tp="audienceHint"></textarea>
       </label>
       <label><span data-t="event"></span>
         <textarea id="f-event" rows="3" maxlength="45000" data-tp="eventHint"></textarea>
@@ -106,8 +101,8 @@
   </section>
 
   <!-- ?v= makes phones load the new files after an update. Raise it on every change. -->
-  <script src="config.js?v=4"></script>
-  <script src="i18n.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="config.js?v=5"></script>
+  <script src="i18n.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

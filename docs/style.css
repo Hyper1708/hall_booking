@@ -105,7 +105,6 @@ form textarea {
 }
 .grid td.busy { cursor: pointer; }
 .grid td.busy:focus-visible { outline: 2px solid var(--btn); outline-offset: -2px; }
-.tag { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 99px; font-size: 11px; background: var(--card); color: var(--text); }
 
 /* Booking details card */
 .details { display: grid; gap: 10px; }
@@ -113,7 +112,7 @@ form textarea {
 .details-head h2 { margin: 0; }
 .details dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
 .details dt { color: var(--hint); font-size: 13px; }
-.details dd { margin: 0; overflow-wrap: anywhere; }
+.details dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .event-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px 12px; border-radius: 8px; background: var(--bg); }
 .event-text.empty { color: var(--hint); }
 

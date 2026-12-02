@@ -218,9 +218,6 @@
     renderDetails();
   }
 
-  /** Who-it-is-for code -> label in the current language ('' if none). */
-  const audienceName = code => (code ? t('aud_' + code) : '');
-
   /** Details card for one booking (state.detail): every field, full event text. */
   function renderDetails() {
     const box = $('details'), b = state.detail;
@@ -232,7 +229,7 @@
       [t('time'), b.start + '–' + b.end],
       [t('department'), b.department],
       [t('bookedBy'), b.name],
-      [t('audience'), audienceName(b.audience) || '—'],
+      [t('audience'), b.audience || '—'],
     ];
     const list = $('d-list');
     list.textContent = '';
@@ -373,7 +370,6 @@
             el('div', { class: 'who', text: b.department }),
             el('div', { class: 'sub', text: b.name }),
             el('div', { class: 'sub', text: b.start + '–' + b.end }),
-            b.audience ? el('div', { class: 'tag', text: audienceName(b.audience) }) : null,
           ]));
         } else if (holiday || isPastHour(h)) {
           row.appendChild(el('td', { class: 'closed' }));
@@ -457,7 +453,7 @@
       $('f-dept').value = store.get('dept') || '';
       $('f-aud').value = '';
       $('f-event').value = '';
-      growEvent();
+      GROW_BOXES.forEach(id => grow($(id)));
     }
   }
 
@@ -487,12 +483,12 @@
     return Math.min(h, d.settings.closeHour - 1);
   }
 
-  /** The event box grows with its text (up to 60% of the screen, then it scrolls). */
-  function growEvent() {
-    const box = $('f-event');
+  /** Text boxes grow with their text (up to 60% of the screen, then they scroll). */
+  function grow(box) {
     box.style.height = 'auto';
     box.style.height = Math.min(box.scrollHeight + 2, Math.round(window.innerHeight * 0.6)) + 'px';
   }
+  const GROW_BOXES = ['f-aud', 'f-event'];
 
   function setBusy(on) {
     state.busy = on;
@@ -573,7 +569,7 @@
   $('calNext').addEventListener('click', () => openCalendarMonth(shiftMonth(state.calMonth, 1)));
   $('openForm').addEventListener('click', () => { if (state.data) openForm(state.data.halls[0] && state.data.halls[0].id, defaultHour()); });
   $('f-start').addEventListener('change', () => fillEnd($('f-end').value));
-  $('f-event').addEventListener('input', growEvent);
+  GROW_BOXES.forEach(id => $(id).addEventListener('input', e => grow(e.target)));
   $('d-close').addEventListener('click', () => { state.detail = null; renderDetails(); });
   $('f-dateBtn').addEventListener('click', () => {
     state.formCalOpen = !state.formCalOpen;

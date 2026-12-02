@@ -86,11 +86,15 @@ test('missing fields, inactive hall, bad formats', () => {
   assert.deepEqual(codes(Core.checkBooking(null, ctx())), ['BAD_HALL', 'MISSING', 'MISSING', 'MISSING', 'BAD_DATE', 'BAD_TIME']);
 });
 
-test('"For" must be guest, management or staff', () => {
-  ['guest', 'management', 'staff'].forEach(a => assert.equal(Core.checkBooking(req({ audience: a }), ctx()).ok, true, a));
-  ['', 'Guest', 'boss', undefined].forEach(a => {
-    assert.deepEqual(Core.checkBooking(req({ audience: a }), ctx()).reasons, [{ code: 'MISSING', field: 'audience' }], String(a));
+test('"Guest / Management team / Staff" names: required free text, line breaks kept, capped', () => {
+  const r = Core.checkBooking(req({ audience: '  Mr. Sok (guest)\r\nក្រុមប្រឹក្សាភិបាល\nIT staff  ' }), ctx());
+  assert.equal(r.ok, true);
+  assert.equal(r.req.audience, 'Mr. Sok (guest)\nក្រុមប្រឹក្សាភិបាល\nIT staff');
+  ['', '   ', '\n\n', undefined].forEach(a => {
+    assert.deepEqual(Core.checkBooking(req({ audience: a }), ctx()).reasons, [{ code: 'MISSING', field: 'audience' }], JSON.stringify(a));
   });
+  assert.equal(Core.checkBooking(req({ audience: 'x'.repeat(9000) }), ctx()).req.audience.length, Core.MAX_PEOPLE);
+  assert.equal(Core.checkBooking(req({ audience: 'management' }), ctx()).req.audience, 'Management team', 'old dropdown code stored as words');
 });
 
 test('event information: optional, keeps line breaks and list dashes, capped at the sheet cell size', () => {
@@ -102,20 +106,22 @@ test('event information: optional, keeps line breaks and list dashes, capped at 
   assert.equal(Core.cleanLongText('ក'.repeat(10)), 'ក'.repeat(10));
 });
 
-test('messages show who it is for and the event, shortened for Telegram', () => {
+test('messages show the attendees and the event, shortened for Telegram', () => {
   const b = { hall: 'H1', date: '2026-12-02', start: '09:00', end: '10:00', name: 'Dara', department: 'HR',
-    audience: 'guest', event: 'Annual meeting\nwith <partners> & ' + 'x'.repeat(1500), status: 'active' };
+    audience: 'Mr. Sok (guest), Board of directors\nIT staff', event: 'Annual meeting\nwith <partners> & ' + 'x'.repeat(1500), status: 'active' };
   const msg = Core.bookingMessage('newBooking', b, halls[0], 'en');
   const lines = msg.split('\n');
-  assert.equal(lines[4], 'For: Guest');
-  assert.ok(lines[5].startsWith('Event: Annual meeting'));
+  assert.equal(lines[4], 'Attendees: Mr. Sok (guest), Board of directors');
+  assert.equal(lines[5], 'IT staff');
+  assert.ok(lines[6].startsWith('Event: Annual meeting'));
   assert.match(msg, /with &lt;partners&gt; &amp; x+…$/);
-  assert.ok(msg.length < 1300, 'event cut to 1000 characters');
-  assert.match(Core.bookingMessage('newBooking', b, halls[0], 'both'), /\nសម្រាប់ \/ For: ភ្ញៀវ \/ Guest\n/);
+  assert.ok(msg.length < 1400, 'event cut to 1000 characters');
+  assert.match(Core.bookingMessage('newBooking', b, halls[0], 'both'), /\nអ្នកចូលរួម \/ Attendees: Mr\. Sok/);
   const digest = Core.dailyDigest({ today: '2026-12-02', noticeDays: 3, lang: 'en', halls: [halls[0]], bookings: [b], holidays: {} });
-  assert.match(digest, /• 09:00–10:00 HR \(Dara\) · Guest · Annual meeting\n/);
+  assert.match(digest, /• 09:00–10:00 HR \(Dara\) · Mr\. Sok \(guest\), Board of directors · Annual meeting\n/);
   const week = Core.weekReport({ today: '2026-12-02', days: 1, lang: 'km', halls: [halls[0]], bookings: [b], holidays: {} });
-  assert.match(week, /• សាល ១ 09:00–10:00 HR \(Dara\) · ភ្ញៀវ · Annual meeting$/);
+  assert.match(week, /• សាល ១ 09:00–10:00 HR \(Dara\) · Mr\. Sok \(guest\), Board of directors · Annual meeting$/);
+  assert.equal(Core.bookingMessage('newBooking', Object.assign({}, b, { audience: 'y'.repeat(800), event: '' }), halls[0], 'en').split('\n')[4].length, 'Attendees: '.length + 300);
 });
 
 test('text cleaning blocks formulas and control characters, keeps Khmer', () => {

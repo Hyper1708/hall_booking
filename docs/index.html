@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600&display=swap">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <header class="bar">
@@ -21,7 +21,7 @@
   <nav class="daynav">
     <button id="prev" class="nav" type="button" aria-label="‹">‹</button>
     <button id="dayBtn" class="daypick" type="button" aria-expanded="false" aria-controls="cal">
-      <span id="dayLabel"></span><span class="caret" aria-hidden="true">▾</span>
+      <span class="daytext"><span id="dayLabel"></span><span id="dayLunar" class="lunar" hidden></span></span><span class="caret" aria-hidden="true">▾</span>
     </button>
     <button id="next" class="nav" type="button" aria-label="›">›</button>
     <button id="today" class="chip" type="button" data-t="today"></button>
@@ -101,8 +101,9 @@
   </section>
 
   <!-- ?v= makes phones load the new files after an update. Raise it on every change. -->
-  <script src="config.js?v=6"></script>
-  <script src="i18n.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="config.js?v=7"></script>
+  <script src="i18n.js?v=7"></script>
+  <script src="khmer-lunar.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

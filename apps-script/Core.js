@@ -313,9 +313,18 @@ var Core = (function () {
     return km === en ? en : km + ' / ' + en;
   }
   const label = (key, lang, n) => inLang(lang, l => BOT_TEXT[l][key].replace('{n}', digitsFor(l, n)));
+  /** KhmerLunar.js: a global in Apps Script (looked up when used, since files load in order), a module in Node. */
+  function lunarLib() {
+    if (typeof KhmerLunar !== 'undefined') return KhmerLunar;
+    if (typeof require === 'function') { try { return require('./KhmerLunar.js'); } catch (e) { /* not available */ } }
+    return null;
+  }
+  /** Khmer text gets the lunar day after the date: 'ពុធ ២ ធ្នូ ២០២៦ (៨រោច ខែកត្តិក)'. */
   const dateLabel = (s, lang) => inLang(lang, l => {
     const T = BOT_TEXT[l], dt = new Date(parseDate(s));
-    return T.days[dt.getUTCDay()] + ' ' + digitsFor(l, dt.getUTCDate()) + ' ' + T.months[dt.getUTCMonth()] + ' ' + digitsFor(l, dt.getUTCFullYear());
+    const solar = T.days[dt.getUTCDay()] + ' ' + digitsFor(l, dt.getUTCDate()) + ' ' + T.months[dt.getUTCMonth()] + ' ' + digitsFor(l, dt.getUTCFullYear());
+    const lunar = l === 'km' && lunarLib() ? lunarLib().format(s) : '';
+    return lunar ? solar + ' (' + lunar + ')' : solar;
   });
   const hallLabel = (hall, lang) => inLang(lang, l => (hall && (hall['name_' + l] || hall.name_en || hall.id)) || '?');
   const holidayLabel = (h, lang) => inLang(lang, l => h[l] || h.en);

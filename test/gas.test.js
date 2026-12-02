@@ -11,7 +11,7 @@ const vm = require('node:vm');
 const crypto = require('node:crypto');
 
 const DIR = path.join(__dirname, '..', 'apps-script');
-const FILES = ['Core.js', 'Data.js', 'Telegram.js', 'Code.js', 'Bot.js', 'Jobs.js'];
+const FILES = ['Core.js', 'Data.js', 'Telegram.js', 'Code.js', 'Bot.js', 'Jobs.js', 'KhmerLunar.js'];
 const GROUP = '-100555';
 
 /** Apps Script's Utilities, as far as the code uses it. Bytes are SIGNED, like in Apps Script. */

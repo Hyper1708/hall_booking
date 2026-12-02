@@ -96,6 +96,7 @@ function fakeApi(body) {
   // Opens in Khmer, with Khmer digits for dates, times and counts; typed text is untouched.
   assert.equal(await page.textContent('h1'), 'ការកក់សាល');
   assert.equal(await page.textContent('#dayLabel'), 'សុក្រ ២៧ វិច្ឆិកា ២០២៦');
+  assert.equal(await page.textContent('#dayLunar'), '៣រោច ខែកត្តិក ឆ្នាំមមី ព.ស.២៥៧០');
   assert.equal(await page.textContent('#grid tbody tr:first-child th'), '០៧:០០');
   assert.match(await page.textContent('#grid td.busy'), /^Finance.*០៩:០០–១១:០០$/);
   await page.click('#dayBtn');
@@ -103,10 +104,11 @@ function fakeApi(body) {
   assert.equal(await page.textContent('#calGrid .day >> nth=26'), '២៧');
   await page.click('#dayBtn');
   await page.click('#openForm');
-  assert.equal(await page.textContent('#f-dateText'), '២៧/១១/២០២៦ (សុក្រ)');
+  assert.equal(await page.textContent('#f-dateText'), '២៧/១១/២០២៦ (សុក្រ) · ៣រោច ខែកត្តិក');
   assert.equal(await page.$eval('#f-start option', o => o.textContent + '|' + o.value), '០៧:០០|07:00');
   await page.click('#f-close');
   await page.click('#lang'); // English for the checks below
+  assert.equal(await page.isVisible('#dayLunar'), false, 'no lunar date in English mode');
 
   assert.equal(await page.textContent('#dayLabel'), 'Fri 27 Nov 2026');
 

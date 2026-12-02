@@ -45,6 +45,8 @@ button, input, select { font: inherit; color: inherit; }
   font-weight: 600; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer;
 }
 .daypick .caret { color: var(--hint); font-size: 12px; }
+.daytext { display: flex; flex-direction: column; align-items: center; min-width: 0; line-height: 1.3; }
+.daytext .lunar { font-size: 12px; font-weight: 400; color: var(--hint); overflow-wrap: anywhere; text-align: center; }
 .daypick[aria-expanded="true"] { border-color: var(--btn); }
 
 /* Month calendar */

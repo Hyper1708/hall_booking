@@ -9,7 +9,7 @@ Book the university's halls from a Telegram group. First come, first served.
   - the bookings 3 days ahead.
 - Send **`/remind`** (or just `remind` / `រំលឹក`) in the group and the bot answers, within about a minute, with every booking for the next 7 days, today included.
 - Cambodian public holidays update by themselves every week.
-- Opens in **Khmer**, with Khmer digits for dates and times (០២/១២/២០២៦, ០៩:០០). One button switches to English for that visit. More languages: add a block in `docs/i18n.js`.
+- Opens in **Khmer**, with Khmer digits for dates and times (០២/១២/២០២៦, ០៩:០០) and the **lunar date** (ចន្ទគតិ, e.g. ៨រោច ខែកត្តិក ឆ្នាំមមី ព.ស.២៥៧០) next to the date. Bot posts show it in their Khmer part. One button switches to English for that visit. More languages: add a block in `docs/i18n.js`.
 
 Nothing to host: the data is a Google Sheet, the server is Google Apps Script, and the page is on GitHub Pages. All free.
 
@@ -30,6 +30,7 @@ Telegram group ── pinned link ──> Mini app (docs/, on GitHub Pages)
 | API | `apps-script/Code.js` | `list`, `book`, `cancel`. Checks the Telegram signature and group membership on every request. |
 | Sheet | `apps-script/Data.js` | Reads and writes the tabs. |
 | Bot | `apps-script/Telegram.js` | Sends messages, checks group membership. |
+| Lunar date | `apps-script/KhmerLunar.js` (= `docs/khmer-lunar.js`) | Khmer lunar date. Rules from momentkh by ThyrithSor (MIT), rewritten without dependencies; tested against the official lunar holidays 2021-2027. |
 | Bot commands | `apps-script/Bot.js` | `/remind` and keywords. A timer asks Telegram for new messages every minute; only the group gets an answer. |
 | Timers and setup | `apps-script/Jobs.js` | Morning post, holiday sync, sheet menu, first-time setup. |
 | Mini app | `docs/` | The page people use. |

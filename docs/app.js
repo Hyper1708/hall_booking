@@ -89,6 +89,8 @@
   /** '09:00' for display; values sent to the server stay '09:00'. */
   const hourText = h => num(hourStr(h));
   const timeText = b => num(b.start + '–' + b.end);
+  /** Khmer lunar date (ចន្ទគតិ), Khmer mode only: '៣រោច ខែកត្តិក' or, full, with animal and Buddhist year. */
+  const lunar = (s, full) => (state.lang === 'km' && window.KhmerLunar ? window.KhmerLunar.format(s, full) : '');
   const hallName = h => (h && (h['name_' + state.lang] || h.name_en || h.id)) || '?';
   const hallById = id => (state.data && state.data.halls.filter(h => h.id === id)[0]) || { id: id };
 
@@ -207,6 +209,8 @@
     renderCalendar();
     if (!state.day) return;
     $('dayLabel').textContent = fmtDate(state.day);
+    $('dayLunar').textContent = lunar(state.day, true);
+    $('dayLunar').hidden = !$('dayLunar').textContent;
     const d = state.months[monthOf(state.day)];
     $('loading').hidden = !!d;
     if (!d) {
@@ -231,6 +235,7 @@
     const rows = [
       [t('hall'), hallName(hallById(b.hall))],
       [t('date'), fmtDMY(b.date)],
+      ...(lunar(b.date) ? [[t('lunar'), lunar(b.date, true)]] : []),
       [t('time'), timeText(b)],
       [t('department'), b.department],
       [t('bookedBy'), b.name],
@@ -286,7 +291,7 @@
       if (hol) cls.push('hol');
       if (date === state.today) cls.push('today');
       if (date === opts.selected) cls.push('sel');
-      let label = fmtDate(date);
+      let label = fmtDate(date) + (lunar(date) ? ' · ' + lunar(date) : '');
       if (hol) label += ' · ' + t('holiday') + ': ' + (hol[state.lang] || hol.en);
       if (count) label += ' · ' + t('nBookings', { n: num(count) });
       const props = { type: 'button', class: cls.join(' '), 'aria-label': label, title: label };
@@ -312,7 +317,7 @@
   /** The booking form's own date picker (the browser's date box follows the phone's locale). */
   function renderFormCalendar() {
     const value = $('f-date').value;
-    $('f-dateText').textContent = fmtDMY(value);
+    $('f-dateText').textContent = fmtDMY(value) + (lunar(value) ? ' · ' + lunar(value) : '');
     $('f-cal').hidden = !state.formCalOpen;
     $('f-dateBtn').setAttribute('aria-expanded', String(state.formCalOpen));
     if (!state.formCalOpen || !state.data) return;
@@ -400,7 +405,7 @@
       list.appendChild(el('li', null, [
         el('div', { class: 'jump', role: 'button', tabindex: '0', onclick: () => goDay(b.date) }, [
           el('div', { class: 'who', text: fmtDate(b.date) + ' · ' + timeText(b) }),
-          el('div', { class: 'sub', text: hallName(hallById(b.hall)) + ' · ' + b.department }),
+          el('div', { class: 'sub', text: (lunar(b.date) ? lunar(b.date) + ' · ' : '') + hallName(hallById(b.hall)) + ' · ' + b.department }),
         ]),
         el('button', { type: 'button', class: 'danger', text: t('cancelBooking'), onclick: () => cancel(b) }),
       ]));
